@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Text Summarizer | Multi-Analytical Nexus</title>
+  <meta name="description"
+    content="Convert long texts into concise, meaningful summaries with our intelligent text summarization tool.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --primary-gradient: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+      --secondary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      --accent-gradient: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+      --dark-bg: #0a0a1a;
+      --card-bg: rgba(255, 255, 255, 0.05);
+      --glass-border: rgba(255, 255, 255, 0.1);
+      --text-primary: #ffffff;
+      --text-secondary: rgba(255, 255, 255, 0.7);
+      --glow-green: rgba(56, 239, 125, 0.4);
+      --glow-teal: rgba(17, 153, 142, 0.4);
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--dark-bg);
+      min-height: 100vh;
+      color: var(--text-primary);
+      overflow-x: hidden;
+    }
+
+    /* Animated Background */
+    .bg-animation {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+      overflow: hidden;
+    }
+
+    .bg-animation::before {
+      content: '';
+      position: absolute;
+      width: 150%;
+      height: 150%;
+      top: -25%;
+      left: -25%;
+      background:
+        radial-gradient(circle at 20% 80%, var(--glow-teal) 0%, transparent 50%),
+        radial-gradient(circle at 80% 20%, var(--glow-green) 0%, transparent 50%),
+        radial-gradient(circle at 50% 50%, rgba(79, 172, 254, 0.15) 0%, transparent 40%);
+      animation: bgFloat 20s ease-in-out infinite;
+    }
+
+    @keyframes bgFloat {
+
+      0%,
+      100% {
+        transform: translate(0, 0) rotate(0deg);
+      }
+
+      33% {
+        transform: translate(30px, -30px) rotate(5deg);
+      }
+
+      66% {
+        transform: translate(-20px, 20px) rotate(-5deg);
+      }
+    }
+
+    /* Floating Particles */
+    .particles {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    .particle {
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      background: rgba(56, 239, 125, 0.4);
+      border-radius: 50%;
+      animation: float 15s infinite;
+    }
+
+    @keyframes float {
+
+      0%,
+      100% {
+        transform: translateY(100vh) scale(0);
+        opacity: 0;
+      }
+
+      10% {
+        opacity: 1;
+      }
+
+      90% {
+        opacity: 1;
+      }
+
+      100% {
+        transform: translateY(-100vh) scale(1);
+        opacity: 0;
+      }
+    }
+
+    /* Sidebar */
+    .sidebar {
+      position: fixed;
+      left: 0;
+      top: 0;
+      height: 100vh;
+      width: 280px;
+      background: linear-gradient(180deg, rgba(15, 15, 35, 0.95) 0%, rgba(20, 20, 50, 0.95) 100%);
+      backdrop-filter: blur(20px);
+      border-right: 1px solid var(--glass-border);
+      padding: 32px 24px;
+      display: flex;
+      flex-direction: column;
+      z-index: 100;
+      transition: transform 0.3s ease;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 48px;
+    }
+
+    .logo-icon {
+      width: 48px;
+      height: 48px;
+      background: var(--primary-gradient);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      box-shadow: 0 8px 32px var(--glow-teal);
+    }
+
+    .logo-text {
+      font-size: 18px;
+      font-weight: 700;
+      background: var(--primary-gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .nav-section {
+      margin-bottom: 32px;
+    }
+
+    .nav-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+      padding-left: 16px;
+    }
+
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 16px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      border-radius: 12px;
+      margin-bottom: 8px;
+      transition: all 0.3s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .nav-link::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--primary-gradient);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .nav-link:hover {
+      color: var(--text-primary);
+      transform: translateX(4px);
+    }
+
+    .nav-link:hover::before {
+      opacity: 0.1;
+    }
+
+    .nav-link.active {
+      color: var(--text-primary);
+      background: rgba(56, 239, 125, 0.1);
+      border: 1px solid rgba(56, 239, 125, 0.3);
+    }
+
+    .nav-link.active::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 3px;
+      height: 24px;
+      background: var(--primary-gradient);
+      border-radius: 0 4px 4px 0;
+    }
+
+    .nav-icon {
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+
+    .nav-text {
+      font-size: 14px;
+      font-weight: 500;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Main Content */
+    .main-content {
+      margin-left: 280px;
+      min-height: 100vh;
+      padding: 48px;
+    }
+
+    .page-header {
+      margin-bottom: 48px;
+    }
+
+    .page-title {
+      font-size: 42px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      background: var(--primary-gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: titleGlow 3s ease-in-out infinite;
+    }
+
+    @keyframes titleGlow {
+
+      0%,
+      100% {
+        filter: drop-shadow(0 0 20px var(--glow-teal));
+      }
+
+      50% {
+        filter: drop-shadow(0 0 40px var(--glow-green));
+      }
+    }
+
+    .page-subtitle {
+      font-size: 16px;
+      color: var(--text-secondary);
+      max-width: 600px;
+      line-height: 1.6;
+    }
+
+    /* Stats Bar */
+    .stats-bar {
+      display: flex;
+      gap: 24px;
+      margin-bottom: 32px;
+    }
+
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 20px;
+      background: var(--card-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      font-size: 14px;
+      color: var(--text-secondary);
+      transition: all 0.3s ease;
+    }
+
+    .stat-item:hover {
+      border-color: rgba(56, 239, 125, 0.3);
+      background: rgba(56, 239, 125, 0.05);
+    }
+
+    .stat-value {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    /* Card Container */
+    .card {
+      background: var(--card-bg);
+      backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      border-radius: 24px;
+      padding: 40px;
+      margin-bottom: 32px;
+      transition: all 0.4s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+    }
+
+    .card:hover {
+      border-color: rgba(56, 239, 125, 0.3);
+      box-shadow: 0 20px 60px rgba(17, 153, 142, 0.15);
+      transform: translateY(-4px);
+    }
+
+    .card-title {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .card-title-icon {
+      width: 40px;
+      height: 40px;
+      background: var(--primary-gradient);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+
+    /* Form Styles */
+    .form-group {
+      margin-bottom: 24px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 14px;
+      font-weight: 500;
+      margin-bottom: 12px;
+      color: var(--text-secondary);
+    }
+
+    .textarea-wrapper {
+      position: relative;
+      border-radius: 16px;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--glass-border);
+      transition: all 0.3s ease;
+      overflow: hidden;
+    }
+
+    .textarea-wrapper:focus-within {
+      border-color: rgba(56, 239, 125, 0.5);
+      box-shadow: 0 0 0 4px rgba(56, 239, 125, 0.1);
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 220px;
+      padding: 20px;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      font-family: 'Inter', sans-serif;
+      font-size: 15px;
+      line-height: 1.7;
+      resize: vertical;
+      outline: none;
+    }
+
+    textarea::placeholder {
+      color: rgba(255, 255, 255, 0.3);
+    }
+
+    .textarea-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 20px;
+      background: rgba(0, 0, 0, 0.2);
+      border-top: 1px solid var(--glass-border);
+    }
+
+    .char-count {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .word-count {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* Submit Button */
+    .btn-submit {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 16px 40px;
+      background: var(--primary-gradient);
+      border: none;
+      border-radius: 12px;
+      color: white;
+      font-family: 'Inter', sans-serif;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-submit::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+      transition: left 0.5s ease;
+    }
+
+    .btn-submit:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 40px var(--glow-teal);
+    }
+
+    .btn-submit:hover::before {
+      left: 100%;
+    }
+
+    .btn-submit:active {
+      transform: translateY(0);
+    }
+
+    .btn-icon {
+      font-size: 18px;
+      transition: transform 0.3s ease;
+    }
+
+    .btn-submit:hover .btn-icon {
+      transform: translateX(4px);
+    }
+
+    /* Result Card */
+    .result-card {
+      background: linear-gradient(135deg, rgba(17, 153, 142, 0.1) 0%, rgba(56, 239, 125, 0.1) 100%);
+      border: 1px solid rgba(56, 239, 125, 0.2);
+      animation: resultSlideIn 0.6s ease;
+    }
+
+    @keyframes resultSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(30px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .summary-text {
+      font-size: 17px;
+      line-height: 1.8;
+      color: var(--text-primary);
+      padding: 24px;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 16px;
+      border-left: 4px solid;
+      border-image: var(--primary-gradient) 1;
+      position: relative;
+    }
+
+    .summary-text::before {
+      content: '"';
+      position: absolute;
+      top: 10px;
+      left: 16px;
+      font-size: 48px;
+      font-family: Georgia, serif;
+      background: var(--primary-gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      opacity: 0.5;
+    }
+
+    .summary-stats {
+      display: flex;
+      gap: 24px;
+      margin-top: 24px;
+      padding-top: 24px;
+      border-top: 1px solid var(--glass-border);
+    }
+
+    .summary-stat {
+      text-align: center;
+    }
+
+    .summary-stat-value {
+      font-size: 28px;
+      font-weight: 700;
+      background: var(--primary-gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .summary-stat-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-top: 4px;
+    }
+
+    .input-preview {
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 12px;
+      padding: 20px;
+      margin-top: 24px;
+    }
+
+    .input-preview-label {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+    }
+
+    .input-preview-text {
+      font-size: 14px;
+      line-height: 1.7;
+      color: var(--text-secondary);
+      max-height: 150px;
+      overflow-y: auto;
+    }
+
+    /* Copy Button */
+    .copy-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 20px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid var(--glass-border);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      margin-top: 16px;
+    }
+
+    .copy-btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba(56, 239, 125, 0.5);
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 3px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    /* Loading State */
+    .loading {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      color: var(--text-secondary);
+    }
+
+    .loading-spinner {
+      width: 20px;
+      height: 20px;
+      border: 2px solid rgba(255, 255, 255, 0.1);
+      border-top-color: var(--text-primary);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .sidebar {
+        transform: translateX(-100%);
+      }
+
+      .sidebar.open {
+        transform: translateX(0);
+      }
+
+      .main-content {
+        margin-left: 0;
+        padding: 24px;
+      }
+
+      .page-title {
+        font-size: 32px;
+      }
+
+      .stats-bar {
+        flex-wrap: wrap;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="bg-animation"></div>
+
+  <div class="particles">
+    <div class="particle" style="left: 10%; animation-delay: 0s;"></div>
+    <div class="particle" style="left: 20%; animation-delay: 2s;"></div>
+    <div class="particle" style="left: 30%; animation-delay: 4s;"></div>
+    <div class="particle" style="left: 40%; animation-delay: 1s;"></div>
+    <div class="particle" style="left: 50%; animation-delay: 3s;"></div>
+    <div class="particle" style="left: 60%; animation-delay: 5s;"></div>
+    <div class="particle" style="left: 70%; animation-delay: 2.5s;"></div>
+    <div class="particle" style="left: 80%; animation-delay: 1.5s;"></div>
+    <div class="particle" style="left: 90%; animation-delay: 4.5s;"></div>
+  </div>
+
+  <!-- Sidebar -->
+  <nav class="sidebar" id="sidebar">
+    <div class="logo">
+      <div class="logo-icon">🧠</div>
+      <span class="logo-text">Multi-Analytical Nexus</span>
+    </div>
+
+    <div class="nav-section">
+      <div class="nav-label">Analysis Tools</div>
+      <a href="/" class="nav-link">
+        <span class="nav-icon">💭</span>
+        <span class="nav-text">Sentiment Analysis</span>
+      </a>
+      <a href="/summarize" class="nav-link active">
+        <span class="nav-icon">📝</span>
+        <span class="nav-text">Text Summarizer</span>
+      </a>
+      <a href="/Email_Fraud_Analyzer" class="nav-link">
+        <span class="nav-icon">🛡️</span>
+        <span class="nav-text">Email Fraud Detection</span>
+      </a>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <header class="page-header">
+      <h1 class="page-title">Text Summarizer</h1>
+      <p class="page-subtitle">Transform lengthy documents into concise, meaningful summaries. Our AI extracts the most
+        important information while maintaining context and coherence.</p>
+    </header>
+
+    <!-- Input Card -->
+    <div class="card">
+      <div class="card-title">
+        <span class="card-title-icon">📄</span>
+        Input Your Text
+      </div>
+      <form method="post" id="analysisForm">
+        <div class="form-group">
+          <div class="textarea-wrapper">
+            <textarea name="textInput" id="textInput"
+              placeholder="Paste your article, document, or any long text here. Our AI will extract the key sentences and create a coherent summary..."
+              required>{% if text_input %}{{ text_input }}{% endif %}</textarea>
+            <div class="textarea-footer">
+              <span class="char-count" id="charCount">0 characters</span>
+              <span class="word-count" id="wordCount">0 words</span>
+            </div>
+          </div>
+        </div>
+        <button type="submit" class="btn-submit" id="submitBtn">
+          <span>Generate Summary</span>
+          <span class="btn-icon">✨</span>
+        </button>
+        <div class="loading" id="loading">
+          <div class="loading-spinner"></div>
+          <span>Generating summary...</span>
+        </div>
+      </form>
+    </div>
+
+    {% if result %}
+    <!-- Result Card -->
+    <div class="card result-card">
+      <div class="card-title">
+        <span class="card-title-icon">📋</span>
+        Generated Summary
+      </div>
+
+      <div class="summary-text" id="summaryText">
+        {{ result }}
+      </div>
+
+      <button class="copy-btn" onclick="copyToClipboard()">
+        <span>📋</span>
+        <span id="copyText">Copy Summary</span>
+      </button>
+
+      {% if text_input %}
+      <div class="summary-stats">
+        <div class="summary-stat">
+          <div class="summary-stat-value" id="originalWords">-</div>
+          <div class="summary-stat-label">Original Words</div>
+        </div>
+        <div class="summary-stat">
+          <div class="summary-stat-value" id="summaryWords">-</div>
+          <div class="summary-stat-label">Summary Words</div>
+        </div>
+        <div class="summary-stat">
+          <div class="summary-stat-value" id="reduction">-</div>
+          <div class="summary-stat-label">Reduction</div>
+        </div>
+      </div>
+
+      <div class="input-preview">
+        <div class="input-preview-label">Original Text</div>
+        <div class="input-preview-text" id="originalText">{{ text_input }}</div>
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+  </main>
+
+  <script>
+    // Character and word count
+    const textarea = document.getElementById('textInput');
+    const charCount = document.getElementById('charCount');
+    const wordCount = document.getElementById('wordCount');
+
+    function updateCounts() {
+      const text = textarea.value;
+      const chars = text.length;
+      const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+
+      charCount.textContent = `${chars.toLocaleString()} characters`;
+      wordCount.textContent = `${words.toLocaleString()} words`;
+    }
+
+    textarea.addEventListener('input', updateCounts);
+    updateCounts();
+
+    // Summary statistics
+    {% if result and text_input %}
+    const originalText = document.getElementById('originalText').textContent;
+    const summaryText = document.getElementById('summaryText').textContent;
+
+    const origWords = originalText.trim().split(/\s+/).length;
+    const summWords = summaryText.trim().split(/\s+/).length;
+    const reductionPercent = Math.round((1 - summWords / origWords) * 100);
+
+    document.getElementById('originalWords').textContent = origWords;
+    document.getElementById('summaryWords').textContent = summWords;
+    document.getElementById('reduction').textContent = reductionPercent + '%';
+    {% endif %}
+
+    // Copy to clipboard
+    function copyToClipboard() {
+      const text = document.getElementById('summaryText').textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        document.getElementById('copyText').textContent = 'Copied!';
+        setTimeout(() => {
+          document.getElementById('copyText').textContent = 'Copy Summary';
+        }, 2000);
+      });
+    }
+
+    // Form submission loading state
+    const form = document.getElementById('analysisForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const loading = document.getElementById('loading');
+
+    form.addEventListener('submit', function () {
+      submitBtn.style.display = 'none';
+      loading.style.display = 'flex';
+    });
+
+    // Intersection Observer for animations
+    const cards = document.querySelectorAll('.card');
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.style.opacity = '1';
+          entry.target.style.transform = 'translateY(0)';
+        }
+      });
+    }, { threshold: 0.1 });
+
+    cards.forEach(card => {
+      card.style.opacity = '0';
+      card.style.transform = 'translateY(20px)';
+      card.style.transition = 'all 0.6s ease';
+      observer.observe(card);
+    });
+
+    // Trigger initial animation
+    setTimeout(() => {
+      cards.forEach(card => {
+        card.style.opacity = '1';
+        card.style.transform = 'translateY(0)';
+      });
+    }, 100);
+  </script>
+</body>
+
+</html>
