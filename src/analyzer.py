@@ -1,91 +1,97 @@
 import os
 import pickle
-import pandas as pd
 import numpy as np
 import re
 import nltk
-from nltk.corpus import stopwords
-from nltk.stem.porter import PorterStemmer
-from nltk.cluster.util import cosine_distance
-import networkx as nx
 from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.model_selection import train_test_split
+from src.utils import stemming, preprocess_text, stop_words
 
 # Initialize paths
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODELS_DIR = os.path.join(BASE_DIR, '..', 'models')
-DATA_DIR = os.path.join(BASE_DIR, '..', 'data')
 
-# Download required nltk data
-nltk.download('stopwords', quiet=True)
-nltk.download('punkt', quiet=True)
+# Global cache for models
+_models = {}
 
-port_stem = PorterStemmer()
-stop_words = stopwords.words('english')
+def get_model(key):
+    """
+    Lazy loader for models and vectorizers.
+    key: 'sentiment' or 'spam'
+    """
+    if key not in _models:
+        model_path = os.path.join(MODELS_DIR, f'{key}_model.pkl')
+        vect_path = os.path.join(MODELS_DIR, f'{key}_vectorizer.pkl')
 
-def stemming(content):
-    stemmed_con = re.sub('[^a-zA-Z]', ' ', content)
-    stemmed_con = stemmed_con.lower()
-    stemmed_con = stemmed_con.split()
-    stemmed_con = [port_stem.stem(word) for word in stemmed_con if word not in stop_words]
-    return ' '.join(stemmed_con)
+        if not os.path.exists(model_path) or not os.path.exists(vect_path):
+            raise FileNotFoundError(f"Model or vectorizer for {key} not found at {MODELS_DIR}")
+
+        try:
+            with open(model_path, 'rb') as f:
+                model = pickle.load(f)
+            with open(vect_path, 'rb') as f:
+                vectorizer = pickle.load(f)
+            _models[key] = (model, vectorizer)
+        except Exception as e:
+            raise Exception(f"Failed to load {key} model: {str(e)}")
+
+    return _models[key]
 
 # --- Sentiment Analysis ---
 def analyze_sentiment(text):
-    model_path = os.path.join(MODELS_DIR, 'trained_model.sav')
-    data_path = os.path.join(DATA_DIR, 'output (2).csv')
-    
-    if not os.path.exists(model_path):
-        return "Error: Sentiment model not found."
+    if not text:
+        return "Please enter text."
 
-    # Load data
-    column_names = ['target', 'id', 'date', 'flag', 'user', 'text']
-    df = pd.read_csv(data_path, names=column_names, encoding='ISO-8859-1')
-    df['stemmed_content'] = df['text'].apply(stemming)
-    
-    new_df = df.where((pd.notnull(df)), '')
-    X = new_df['stemmed_content']
-    Y = new_df['target']
-    
-    # Replicate the exact train_test_split from original code
-    x_train, x_test, y_train, y_test = train_test_split(X, Y, test_size=0.2, random_state=3)
-    y_train = y_train.astype('int')
+    try:
+        model, vectorizer = get_model('sentiment')
+    except Exception as e:
+        return f"Error: {str(e)}"
 
-    loaded_model = pickle.load(open(model_path, 'rb'))
+    # Preprocess using the same logic as training
+    processed_text = stemming(text)
     
-    input_data = [stemming(text)]
+    # Vectorize
+    input_feature = vectorizer.transform([processed_text])
     
-    # The original code DOES THIS:
-    combined_data = pd.concat([x_train, pd.Series(input_data)])
+    # Predict probabilities
+    # Classes are expected to be [0, 1] where 0=Negative, 1=Positive
+    prediction = model.predict_proba(input_feature)[0]
     
-    feature_ext = TfidfVectorizer(min_df=1, stop_words='english', lowercase=True)
-    x_combined_feature = feature_ext.fit_transform(combined_data)
+    prob_neg = prediction[0]
+    prob_pos = prediction[1]
     
-    # Retrain (as in original)
-    loaded_model.fit(x_combined_feature, pd.concat([y_train, pd.Series([0])])) # Dummy Y for input
-    
-    input_data_feature = feature_ext.transform(input_data)
-    prediction = loaded_model.predict_proba(input_data_feature)
-    
-    if prediction[0][1] > prediction[0][0]:
-        return "Negative 😤😔"
-    elif prediction[0][0] == prediction[0][1]:
+    # Logic to include Neutral
+    # If confidence is low (difference between pos and neg is small)
+    if abs(prob_pos - prob_neg) < 0.1: # Threshold can be adjusted
         return "Neutral 😐"
-    else:
+    elif prob_pos > prob_neg:
         return "Positive 🤗"
+    else:
+        return "Negative 😤😔"
 
-# --- Summarization ---
-# Download additional nltk data for better sentence tokenization
-nltk.download('punkt_tab', quiet=True)
+# --- Spam Detection ---
+def check_spam(text):
+    if not text:
+        return "Please enter text."
 
-def preprocess_text(text):
-    """Clean and normalize text for better processing."""
-    # Remove extra whitespace
-    text = re.sub(r'\s+', ' ', text).strip()
-    # Ensure proper spacing after punctuation
-    text = re.sub(r'([.!?])([A-Z])', r'\1 \2', text)
-    return text
+    try:
+        model, vectorizer = get_model('spam')
+    except Exception as e:
+        return f"Error: {str(e)}"
 
+    # Vectorize (Spam model trained on raw text, handled by TFIDF)
+    input_feature = vectorizer.transform([text])
+
+    # Predict
+    prediction = model.predict(input_feature)
+
+    # Training mapping: spam=0, ham=1
+    # Logic: return "Not spam" if 1, "Spam" if 0
+    if prediction[0] == 1:
+        return "Not spam"
+    else:
+        return "Spam"
+
+# --- Summarization Helpers ---
 def get_sentences(text):
     """Use NLTK's sentence tokenizer for accurate sentence splitting."""
     text = preprocess_text(text)
@@ -104,13 +110,14 @@ def get_sentences(text):
     
     return cleaned_sentences
 
-def calculate_sentence_scores(sentences, stop_words):
+def calculate_sentence_scores(sentences):
     """Calculate importance scores for each sentence using TF-IDF."""
     if len(sentences) == 0:
         return {}
     
     # Use TF-IDF to get sentence importance
     try:
+        # Use local TfidfVectorizer for summarization (scoring within the document)
         vectorizer = TfidfVectorizer(stop_words='english', min_df=1)
         tfidf_matrix = vectorizer.fit_transform(sentences)
         
@@ -146,18 +153,10 @@ def apply_position_weighting(sentence_scores, num_sentences):
     
     return weighted_scores
 
+# --- Summarization ---
 def generate_summary(text, ratio=0.3, min_sentences=1, max_sentences=5):
     """
     Generate a coherent summary of the input text.
-    
-    Args:
-        text: Input text to summarize
-        ratio: Fraction of sentences to include (default 0.3 = 30%)
-        min_sentences: Minimum number of sentences in summary
-        max_sentences: Maximum number of sentences in summary
-    
-    Returns:
-        A coherent summary maintaining sentence order
     """
     # Handle empty or very short input
     if not text or len(text.strip()) < 50:
@@ -178,7 +177,7 @@ def generate_summary(text, ratio=0.3, min_sentences=1, max_sentences=5):
         return text.strip()
     
     # Calculate sentence importance scores
-    sentence_scores = calculate_sentence_scores(sentences, stop_words)
+    sentence_scores = calculate_sentence_scores(sentences)
     
     # Apply position-based weighting
     weighted_scores = apply_position_weighting(sentence_scores, len(sentences))
@@ -201,29 +200,3 @@ def generate_summary(text, ratio=0.3, min_sentences=1, max_sentences=5):
         summary += '.'
     
     return summary
-
-# --- Spam Detection ---
-def check_spam(text):
-    model_path = os.path.join(MODELS_DIR, '2_spam_checker_model.sav')
-    data_path = os.path.join(DATA_DIR, 'mail_data.csv')
-    
-    if not os.path.exists(model_path):
-        return "Error: Spam model not found."
-
-    df = pd.read_csv(data_path)
-    new_df = df.where((pd.notnull(df)), '')
-    X = new_df['Message']
-    Y = new_df['Category']
-    
-    # Replicate exact split
-    x_train, x_test, y_train, y_test = train_test_split(X, Y, test_size=0.2, random_state=3)
-    
-    feature_ext = TfidfVectorizer(min_df=1, stop_words='english', lowercase=True)
-    feature_ext.fit(x_train) # Fit on x_train only, as in original
-    
-    loaded_model = pickle.load(open(model_path, 'rb'))
-    input_data_feature = feature_ext.transform([text])
-    
-    prediction = loaded_model.predict(input_data_feature)
-    
-    return "Not spam" if prediction[0] == 1 else "Spam"
